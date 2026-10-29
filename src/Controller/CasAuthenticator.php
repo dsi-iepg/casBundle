@@ -7,8 +7,8 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Http\Authenticator\Passport\Passport;
-use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
+use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Symfony\Component\Security\Http\Authenticator\AbstractAuthenticator;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
 use Symfony\Component\Security\Http\EntryPoint\AuthenticationEntryPointInterface;
@@ -35,7 +35,7 @@ class CasAuthenticator extends AbstractAuthenticator implements AuthenticationEn
     {
         $fullBaseUrl = $this->getUrlDynamique();
 
-   // Initialisez phpCAS
+    // Initialisez phpCAS
         \phpCAS::client(
             CAS_VERSION_2_0,
             $this->casConfig['cas_host'],
@@ -70,21 +70,21 @@ class CasAuthenticator extends AbstractAuthenticator implements AuthenticationEn
 
     public function onAuthenticationFailure(Request $request, AuthenticationException $exception): ?Response
     {
-        if (null != $_SESSION['phpCAS']['user']) {
+        if (null != ($_SESSION['phpCAS']['user'] ?? null)) {
 
             return new RedirectResponse(
                 $this->router->generate('cas_unknow-home')
             );
         };
 
-        $target = (null == $this->cas_dispatcher_name)? 'cas_dispatcher' : $this->cas_dispatcher_name;
+        $target = (null == $this->casConfig['cas_dispatcher_name'])? 'cas_dispatcher' : $this->casConfig['cas_dispatcher_name'];
         
         return new RedirectResponse(
             $this->router->generate($target)
         );
     }
 
-    public function start(Request $request, AuthenticationException $authException = null): Response
+    public function start(Request $request, ?AuthenticationException $authException = null): Response
     {
         return new RedirectResponse(
             $this->router->generate('cas_login')

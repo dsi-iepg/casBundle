@@ -14,11 +14,19 @@ class CasController extends AbstractController
         return $this->redirectToRoute('cas_dispatcher');
     }
 
+    #[Route('/cas_unknow-home', name: 'cas_unknow-home', methods: 'GET')]
     public function indexUserUnknow(): Response
     {
-                return $this->render('@cas_connection/index.html.twig', [
+        return $this->render('@cas_connection/index.html.twig', [
             'controller_name' => 'HomeController',
         ]);
+    }
+
+    //---- intercepté par le logout du firewall (CasLogout), cette méthode n'est jamais exécutée
+    #[Route('/cas_logout', name: 'cas_logout')]
+    public function logout(): never
+    {
+        throw new \LogicException('Activer "logout" sur le firewall avec path: cas_logout.');
     }
 
     #[Route('/cas_dispatcher', name: 'cas_dispatcher', methods: 'GET')]

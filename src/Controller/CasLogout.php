@@ -1,15 +1,19 @@
 <?php
 namespace Iepg\Bundle\Cas\Controller;
 
-use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\Security\Http\Event\LogoutEvent;
 
+//---- Branché sur le logout du firewall : redirige vers la déconnexion du serveur CAS
+#[AsEventListener(event: LogoutEvent::class)]
 class CasLogout
 {
     public function __construct(
         private readonly array $casConfig
     ) {}
 
-    public function logout(Request $request): void
+    public function __invoke(LogoutEvent $event): void
     {
         \phpCAS::client(
             CAS_VERSION_2_0,
@@ -18,12 +22,11 @@ class CasLogout
             $this->casConfig['cas_path']
         );
 
-        if ($this->casConfig['cas_ca'] === false) {
-            \phpCAS::setNoCasServerValidation();
-        }
+        //---- pas de phpCAS::logout() : il fait un exit() qui court-circuite le nettoyage du firewall
+        $service = $event->getRequest()->getSchemeAndHttpHost() . $event->getRequest()->getBaseUrl();
 
-        if (\phpCAS::isAuthenticated()) {
-            \phpCAS::logout();
-        }
+        $event->setResponse(new RedirectResponse(
+            \phpCAS::getServerLogoutURL() . '?service=' . urlencode($service)
+        ));
     }
 }

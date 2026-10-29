@@ -22,3 +22,9 @@ services:
               cas_dispatcher_name: '%env(CAS_DISPATCHER_NAME)%'
               cas_user_unknow: '%env(CAS_USER_UNKNOW)%'
 
+  Iepg\Bundle\Cas\Controller\CasLogout:
+      arguments:
+          $casConfig:
+              cas_host: '%env(CAS_HOST)%'
+              cas_path: '%env(CAS_PATH)%'
+              cas_port: '%env(int:CAS_PORT)%'
