@@ -5,6 +5,7 @@ namespace Iepg\Bundle\Cas\Controller;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\Routing\Exception\RouteNotFoundException;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Http\Authenticator\Passport\Passport;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
@@ -73,12 +74,7 @@ class CasAuthenticator extends AbstractAuthenticator implements AuthenticationEn
             return new RedirectResponse($targetPath);
         }
 
-        $target = (null == $this->casConfig['cas_dispatcher_name'])? 
-                'cas_dispatcher' : $this->casConfig['cas_dispatcher_name'];
-        
-        return new RedirectResponse(
-            $this->router->generate($target)
-        );
+        return new RedirectResponse($this->generateDispatcherUrl());
     }
 
     public function onAuthenticationFailure(Request $request, AuthenticationException $exception): ?Response
@@ -90,11 +86,7 @@ class CasAuthenticator extends AbstractAuthenticator implements AuthenticationEn
             );
         };
 
-        $target = (null == $this->casConfig['cas_dispatcher_name'])? 'cas_dispatcher' : $this->casConfig['cas_dispatcher_name'];
-        
-        return new RedirectResponse(
-            $this->router->generate($target)
-        );
+        return new RedirectResponse($this->generateDispatcherUrl());
     }
 
     public function start(Request $request, ?AuthenticationException $authException = null): Response
@@ -102,6 +94,21 @@ class CasAuthenticator extends AbstractAuthenticator implements AuthenticationEn
         return new RedirectResponse(
             $this->router->generate('cas_login')
         );
+    }
+
+    //---- route configurée si elle existe, sinon la page par défaut du bundle (cas_dispatcher)
+    private function generateDispatcherUrl(): string
+    {
+        $name = $this->casConfig['cas_dispatcher_name'];
+
+        if (!empty($name)) {
+            try {
+                return $this->router->generate($name);
+            } catch (RouteNotFoundException) {
+            }
+        }
+
+        return $this->router->generate('cas_dispatcher');
     }
 
     private function getUrlDynamique(): string
