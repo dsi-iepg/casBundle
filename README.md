@@ -142,6 +142,11 @@ cas_connection:
 The bundle declares the routes `cas_login`, `cas_dispatcher`, `cas_unknow-home` and `cas_logout`.
 No prefix is applied: if you add `prefix: /xxx`, the URLs become `/xxx/cas_login`...
 
+## redirection after login
+
+If an anonymous user requests a protected page, he is sent back to this page once authenticated
+(target path stored by the firewall). Otherwise he goes to the dispatcher route.
+
 ## logout
 
 Enable the logout on your firewall in `config/packages/security.yaml`, the bundle listens to `LogoutEvent`

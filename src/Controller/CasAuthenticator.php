@@ -13,10 +13,13 @@ use Symfony\Component\Security\Http\Authenticator\AbstractAuthenticator;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
 use Symfony\Component\Security\Http\EntryPoint\AuthenticationEntryPointInterface;
 use Symfony\Component\Security\Http\Authenticator\Passport\SelfValidatingPassport;
+use Symfony\Component\Security\Http\Util\TargetPathTrait;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 class CasAuthenticator extends AbstractAuthenticator implements AuthenticationEntryPointInterface
 {
+    use TargetPathTrait;
+
     public function __construct(
         private readonly array $casConfig,
         private readonly UrlGeneratorInterface $router,
@@ -60,6 +63,16 @@ class CasAuthenticator extends AbstractAuthenticator implements AuthenticationEn
 
     public function onAuthenticationSuccess(Request $request, TokenInterface $token, string $firewallName): ?Response
     {
+        //---- la page demandée avant la connexion (stockée en session par le firewall) gagne toujours
+        $session = $request->hasSession() ? $request->getSession() : null;
+        $targetPath = $session ? $this->getTargetPath($session, $firewallName) : null;
+
+        if (null !== $targetPath) {
+            $this->removeTargetPath($session, $firewallName);
+
+            return new RedirectResponse($targetPath);
+        }
+
         $target = (null == $this->casConfig['cas_dispatcher_name'])? 
                 'cas_dispatcher' : $this->casConfig['cas_dispatcher_name'];
         
