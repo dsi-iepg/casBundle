@@ -5,6 +5,11 @@ If you want multiple authenticator anser yes for `does need passwords => yes`.
 
 [offical documentation](https://symfony.com/doc/current/security.html).
 
+## Requirements
+ - PHP 8.5
+ - Symfony `^7.4 || ^8.0`
+ - `apereo/phpcas` `^1.6.2`
+
 ## installation
 The authenticator use 2 role:
  - USER
@@ -118,6 +123,7 @@ cas_connection:
     cas_ca: "%env(bool:CAS_CA)%"
     cas_ca_path: "%env(CAS_CA_PATH)%"
     cas_dispatcher_name: "%env(CAS_DISPATCHER_NAME)%"
+    cas_user_unknown: "%env(CAS_USER_UNKNOW)%"
 
 twig:
     paths:
@@ -125,63 +131,29 @@ twig:
 
 ```
 
-<!-- plus nécessaire en php8 Add file in `config/routes/cas_connection.yaml`
-```
-#config/routes/cas_connection.yaml
-cas_connection:
-    resource: '@CasConnectionBundle/Resources/config/routes.yaml'
-    prefix: /cas_connection
-
-``` -->
-
 Add in file `config/routes.yaml`
 
 ``` yaml
-#config/routes/cas_connection.yaml
-cas_login:
-    path: /cas_login
-    controller: Iepg\Bundle\Cas\Controller\CasAuthenticator
-
-cas_logout:
-    path: /cas_logout
-
-cas_dispatcher:
-    path: /cas_dispatcher
-    controller: Iepg\Bundle\Cas\Controller\CasController::dispatcher
+#config/routes.yaml
+cas_connection:
+    resource: '@CasConnectionBundle/Resources/config/routes.yaml'
 ```
 
-Add file in `src/EventListener/logoutSubcriber.php`
+The bundle declares the routes `cas_login`, `cas_dispatcher`, `cas_unknow-home` and `cas_logout`.
+No prefix is applied: if you add `prefix: /xxx`, the URLs become `/xxx/cas_login`...
+
+## logout
+
+Enable the logout on your firewall in `config/packages/security.yaml`, the bundle listens to `LogoutEvent`
+and redirects the user to the logout of the CAS server.
 
 ``` yaml
-//src/EventListener/logoutSubcriber.php
-namespace App\EventListener;
-
-use Iepg\Bundle\Cas\Controller\CasLogout;
-use Symfony\Component\EventDispatcher\EventSubscriberInterface;
-use Symfony\Component\HttpFoundation\RedirectResponse;
-use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
-use Symfony\Component\Security\Http\Event\LogoutEvent;
-
-class LogoutSubscriber implements EventSubscriberInterface
-{
-    private $casLogout;
-    
-    public function __construct(CasLogout $casLogout)
-    {
-        $this->casLogout = $casLogout;
-    }
-
-    public static function getSubscribedEvents(): array
-    {
-        return [LogoutEvent::class => 'onLogout'];
-    }
-
-    public function onLogout(LogoutEvent $event): void
-    {
-
-        $this->casLogout->logout($event->getRequest());
-
-    }
-}
-
+#config/packages/security.yaml
+   firewalls:
+      main:
+         ...
+         logout:
+            path: cas_logout
 ```
+
+No custom subscriber is needed anymore (the former `logoutSubcriber.php` can be deleted).
