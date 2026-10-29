@@ -30,7 +30,7 @@ $ php bin/console make:user
 ```
    - name class => User
    - store user data in the database => yes
-   - property name => login
+   - property name => any (the templates use `getUserIdentifier()`)
    - does need passwords => no
 
 -------------------------------
@@ -68,10 +68,11 @@ CAS_CA=false
 CAS_CA_PATH=
 # this value is optional. You can custome the NAME of the dispatcher route
 # Where does the user go according to his role 
-# The default value is 'cas_dispatcher'
+# The default value is 'cas_dispatcher', also used if the route you name does not exist
 CAS_DISPATCHER_NAME=
 # this value is optional. YOU CAN CUSTOMIZE THE PAGE WHEN A USER IS SUCCESSFULLY AUTHENTICATED 
 # BUT DOES NOT HAVE ACCESS RIGHTS TO THIS APPLICATION
+# The variable MUST be defined, even if empty
 CAS_USER_UNKNOW=
 #### end of Cas-connection ####
 ...
@@ -162,3 +163,11 @@ and redirects the user to the logout of the CAS server.
 ```
 
 No custom subscriber is needed anymore (the former `logoutSubcriber.php` can be deleted).
+
+## upgrade from v2 to v3
+
+ - PHP `^8.5` and Symfony `^7.4 || ^8.0` are now required.
+ - The bundle routes are imported with `@CasConnectionBundle/Resources/config/routes.yaml` (see above).
+ - The logout is handled by the bundle: enable `logout: path: cas_logout` on your firewall and delete your own `logoutSubcriber.php`.
+ - `CAS_USER_UNKNOW` must be defined in your `.env`, even if empty.
+ - The user class no longer needs a `login` property.
