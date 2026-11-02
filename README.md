@@ -107,7 +107,7 @@ Or if you use multiple authenticators
 And add 
 ```
  access_control:
-        - { path: ^/cas_, roles: IS_AUTHENTICATED_ANONYMOUSLY  }
+        - { path: ^/cas_, roles: PUBLIC_ACCESS  }
         - ...
 ```
 WARNING! For attention reasons, please avoid starting your own route with 'cas_'
