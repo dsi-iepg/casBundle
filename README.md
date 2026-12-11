@@ -59,12 +59,12 @@ CAS_PATH=
 # Default value 443"
 CAS_PORT=443
 # This value is optional
-# if it's 'false' you don't use ceretificat
+# if it's 'false' the CAS server certificate is NOT validated
 # THIS SETTING IS NOT RECOMMENDED FOR PRODUCTION!
-CAS_CA=false
-# The path start to the DocumentRoot generaly public
-# example if your file was at the root of project 
-# CAS_CA_PATH=../certificat
+CAS_CA=true
+# This value is optional (see "CA certificate" below)
+# empty: the CA bundle of the system is used
+# relative path: from the project directory, example config/cas/ca.pem
 CAS_CA_PATH=
 # this value is optional. You can custome the NAME of the dispatcher route
 # Where does the user go according to his role 
@@ -72,7 +72,6 @@ CAS_CA_PATH=
 CAS_DISPATCHER_NAME=
 # this value is optional. YOU CAN CUSTOMIZE THE PAGE WHEN A USER IS SUCCESSFULLY AUTHENTICATED 
 # BUT DOES NOT HAVE ACCESS RIGHTS TO THIS APPLICATION
-# The variable MUST be defined, even if empty
 CAS_USER_UNKNOW=
 #### end of Cas-connection ####
 ...
@@ -121,6 +120,8 @@ cas_connection:
     cas_host: "%env(CAS_HOST)%"
     cas_path: "%env(CAS_PATH)%"
     cas_port: "%env(int:CAS_PORT)%"
+    # '2.0' (default) or '3.0', use '3.0' with roles.mapping
+    cas_version: '2.0'
     cas_ca: "%env(bool:CAS_CA)%"
     cas_ca_path: "%env(CAS_CA_PATH)%"
     cas_dispatcher_name: "%env(CAS_DISPATCHER_NAME)%"
@@ -131,6 +132,9 @@ twig:
         "%kernel.project_dir%/vendor/dsi-iepg/cas-connection/src/Resources/views": cas_connection
 
 ```
+
+This file is the only source of the bundle configuration: every key except `cas_host` is optional
+and can be removed (with its `.env` variable) to use the default value.
 
 Add in file `config/routes.yaml`
 
@@ -164,6 +168,80 @@ and redirects the user to the logout of the CAS server.
 
 No custom subscriber is needed anymore (the former `logoutSubcriber.php` can be deleted).
 
+## roles from a CAS attribute
+
+Instead of storing users and roles in a database, the roles can be given by a CAS attribute,
+for example the groups sent in `seeAlso` by the UGA CAS server.
+
+``` yaml
+#config/packages/cas_connection.yaml
+cas_connection:
+    ...
+    cas_version: '3.0'
+    roles:
+        # name of the CAS attribute (default seeAlso)
+        attribute: seeAlso
+        # role => values of the attribute giving this role
+        mapping:
+            ROLE_USER:
+                - 'cn=iep-personnels,ou=groupes,ou=uga,dc=agalan,dc=org'
+            ROLE_ADMIN:
+                - 'cn=iep-simsu_Appli-RTSIMSU_Role-iep_DSI,ou=groupes,ou=uga,dc=agalan,dc=org'
+```
+
+``` yaml
+#config/packages/security.yaml
+security:
+    providers:
+        cas_user_provider:
+            id: Iepg\Bundle\Cas\Security\CasUserProvider
+    firewalls:
+        main:
+            provider: cas_user_provider
+            custom_authenticator: Iepg\Bundle\Cas\Controller\CasAuthenticator
+```
+
+ - The mapping is enabled as soon as `roles.mapping` is not empty, and then requires `CasUserProvider`:
+   with a Doctrine provider the user is lost on the next request.
+ - Values are compared exactly (full DN, case sensitive): no prefix, no wildcard.
+ - A user is given every role whose list contains one of their values. **Nobody gets a role by default, not even `ROLE_USER`**:
+   a user authenticated by CAS without any matching value is sent to `cas_unknow-home`.
+   Forgetting `ROLE_USER` in the mapping locks everybody out.
+ - Roles are computed at login and kept for the whole session: a user removed from a group
+   keeps their roles until they log out (see "emergency logout" below).
+ - Roles become as trustworthy as the connection to the CAS server: do not use the mapping with `CAS_CA=false`.
+
+## CA certificate
+
+With `CAS_CA=true` the certificate of the CAS server is validated against:
+ - `CAS_CA_PATH` empty: the CA bundle of the system (`openssl.cafile`, `curl.cainfo` or the OpenSSL default file),
+   kept up to date by the system. Nothing to follow when the CAS server certificate is renewed.
+ - `CAS_CA_PATH` set: this file only. Put the **root CA** that signs the CAS server certificate, never the server certificate
+   itself (it is renewed every few weeks). The file can be committed in your application, e.g. `config/cas/ca.pem`:
+   it is public. Check its fingerprint when you add it (`openssl x509 -fingerprint -sha256 -noout -in config/cas/ca.pem`)
+   and never commit a private key.
+
+To see who issues the CAS server certificate:
+```console
+$ openssl s_client -connect cas.example.org:443 -showcerts </dev/null
+```
+
+## emergency logout
+
+Sessions are not revoked by the bundle. To log everybody out, delete the stored sessions.
+Store them in a known place, for example:
+
+``` yaml
+#config/packages/framework.yaml
+framework:
+    session:
+        handler_id: session.handler.native_file
+        save_path: '%kernel.project_dir%/var/sessions/%kernel.environment%'
+```
+
+then delete the files of `var/sessions/prod` (or empty the table / the keys if the sessions are in a database or Redis).
+Changing `APP_SECRET` does not log users out.
+
 ## upgrade from v2 to v3
 
  - PHP `^8.5` and Symfony `^7.4 || ^8.0` are now required.
@@ -171,3 +249,20 @@ No custom subscriber is needed anymore (the former `logoutSubcriber.php` can be 
  - The logout is handled by the bundle: enable `logout: path: cas_logout` on your firewall and delete your own `logoutSubcriber.php`.
  - `CAS_USER_UNKNOW` must be defined in your `.env`, even if empty.
  - The user class no longer needs a `login` property.
+
+## upgrade from 3.0 to 3.1
+
+ - The bundle reads its configuration only from `config/packages/cas_connection.yaml` (no more direct `CAS_*` env reads):
+   optional keys and their `.env` variables can be removed, `CAS_USER_UNKNOW` is no longer mandatory.
+ - New optional keys: `cas_version` and `roles` (see "roles from a CAS attribute").
+ - `CAS_CA=true` with an empty `CAS_CA_PATH` now uses the CA bundle of the system (it failed before).
+ - A relative `CAS_CA_PATH` is resolved from the project directory. The old resolution from the current directory
+   (the DocumentRoot) still works but is deprecated and will be removed in v4: `../certificat` becomes `certificat`.
+ - An absolute `CAS_CA_PATH` that does not exist now throws an explicit error.
+
+## development
+
+```console
+$ composer install
+$ vendor/bin/phpunit
+```

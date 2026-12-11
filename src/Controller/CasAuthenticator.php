@@ -2,6 +2,9 @@
 
 namespace Iepg\Bundle\Cas\Controller;
 
+use Iepg\Bundle\Cas\Security\CasClient;
+use Iepg\Bundle\Cas\Security\CasUser;
+use Iepg\Bundle\Cas\Security\RoleMapper;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -10,12 +13,12 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Http\Authenticator\Passport\Passport;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
+use Symfony\Component\Security\Core\Exception\CustomUserMessageAuthenticationException;
 use Symfony\Component\Security\Http\Authenticator\AbstractAuthenticator;
 use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
 use Symfony\Component\Security\Http\EntryPoint\AuthenticationEntryPointInterface;
 use Symfony\Component\Security\Http\Authenticator\Passport\SelfValidatingPassport;
 use Symfony\Component\Security\Http\Util\TargetPathTrait;
-use Symfony\Component\HttpFoundation\RequestStack;
 
 class CasAuthenticator extends AbstractAuthenticator implements AuthenticationEntryPointInterface
 {
@@ -24,9 +27,9 @@ class CasAuthenticator extends AbstractAuthenticator implements AuthenticationEn
     public function __construct(
         private readonly array $casConfig,
         private readonly UrlGeneratorInterface $router,
-        private RequestStack $requestStack
+        private readonly CasClient $casClient,
+        private readonly RoleMapper $roleMapper,
     ) {}
-    
 
     public function supports(Request $request): ?bool
     {
@@ -37,28 +40,22 @@ class CasAuthenticator extends AbstractAuthenticator implements AuthenticationEn
 
     public function authenticate(Request $request): Passport
     {
-        $fullBaseUrl = $this->getUrlDynamique();
+        $username = $this->casClient->authenticate();
 
-    // Initialisez phpCAS
-        \phpCAS::client(
-            CAS_VERSION_2_0,
-            $this->casConfig['cas_host'],
-            (int) $this->casConfig['cas_port'],
-            $this->casConfig['cas_path'],
-            $fullBaseUrl,
-        );
-
-        if ($this->casConfig['cas_ca'] === false) {
-            \phpCAS::setNoCasServerValidation();
-        } elseif (!empty($this->casConfig['cas_ca_path'])) {
-            \phpCAS::setCasServerCACert($this->casConfig['cas_ca_path']);
+        //---- sans mapping : l'utilisateur et ses rôles viennent du provider de l'application
+        if (!$this->roleMapper->isEnabled()) {
+            return new SelfValidatingPassport(new UserBadge($username));
         }
 
-        \phpCAS::forceAuthentication();
-        $username = \phpCAS::getUser();
+        //---- avec mapping : les rôles viennent de l'attribut CAS ; aucun rôle => utilisateur inconnu de l'application
+        $roles = $this->roleMapper->map($this->casClient->getAttributes());
+
+        if ([] === $roles) {
+            throw new CustomUserMessageAuthenticationException('Your CAS account has no role in this application.');
+        }
 
         return new SelfValidatingPassport(
-            new UserBadge($username)
+            new UserBadge($username, static fn (string $identifier): CasUser => new CasUser($identifier, $roles))
         );
     }
 
@@ -109,23 +106,5 @@ class CasAuthenticator extends AbstractAuthenticator implements AuthenticationEn
         }
 
         return $this->router->generate('cas_dispatcher');
-    }
-
-    private function getUrlDynamique(): string
-    {
-        // Récupère la requête courante (peut être null en CLI)
-        $request = $this->requestStack->getCurrentRequest();
-
-        if (!$request) {
-            return 'http://localhost'; // Valeur de repli pour la CLI
-        }
-
-        // Cas 1 : Récupérer "https://monsite.com" (Schéma + Hôte)
-        $domain = $request->getSchemeAndHttpHost();
-
-        // Cas 2 : Récupérer "https://monsite.com/mon-app" (Si installé dans un sous-dossier)
-        $fullBaseUrl = $request->getSchemeAndHttpHost() . $request->getBaseUrl();
-
-        return $fullBaseUrl;
     }
 }

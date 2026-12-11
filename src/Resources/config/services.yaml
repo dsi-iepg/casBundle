@@ -2,6 +2,10 @@ services:
   _defaults:
     autowire: true      # Automatically injects dependencies in your services.
     autoconfigure: true # Automatically registers your services as commands, event subscribers, etc.
+    #---- une seule source de config : l'arbre validé par DependencyInjection/Configuration.php
+    bind:
+      array $casConfig: '%cas_connection.config%'
+      string $projectDir: '%kernel.project_dir%'
 
   # namespace
   Iepg\Bundle\Cas\:
@@ -10,21 +14,4 @@ services:
       - '../../DependencyInjection/'
       - '../../Resources/'
       - '../../Tests/'
- 
-  Iepg\Bundle\Cas\Controller\CasAuthenticator:
-      arguments:
-          $casConfig:
-              cas_host: '%env(CAS_HOST)%'
-              cas_path: '%env(CAS_PATH)%'
-              cas_port: '%env(int:CAS_PORT)%'
-              cas_ca: '%env(bool:CAS_CA)%'
-              cas_ca_path: '%env(CAS_CA_PATH)%'
-              cas_dispatcher_name: '%env(CAS_DISPATCHER_NAME)%'
-              cas_user_unknow: '%env(CAS_USER_UNKNOW)%'
-
-  Iepg\Bundle\Cas\Controller\CasLogout:
-      arguments:
-          $casConfig:
-              cas_host: '%env(CAS_HOST)%'
-              cas_path: '%env(CAS_PATH)%'
-              cas_port: '%env(int:CAS_PORT)%'
+      - '../../Security/CasUser.php'

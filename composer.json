@@ -5,7 +5,9 @@
   "prefer-stable": true,
   "description": "Mise en place d'une authentification par CAS",
   "keywords": [
-    "cas", "casphp", "iepg"
+    "cas",
+    "casphp",
+    "iepg"
   ],
   "homepage": "https://github.com/dsi-iepg/cas-bundle",
   "license": "MIT",
@@ -26,11 +28,20 @@
     "symfony/dependency-injection": "^7.4 || ^8.0",
     "symfony/config": "^7.4 || ^8.0",
     "symfony/twig-bundle": "^7.4 || ^8.0",
-    "symfony/yaml": "^7.4 || ^8.0"
+    "symfony/yaml": "^7.4 || ^8.0",
+    "symfony/deprecation-contracts": "^3.0"
+  },
+  "require-dev": {
+    "phpunit/phpunit": "^12.0"
   },
   "autoload": {
     "psr-4": {
       "Iepg\\Bundle\\Cas\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Iepg\\Bundle\\Cas\\Tests\\": "tests/"
     }
   },
   "extra": {
