@@ -70,8 +70,10 @@ CAS_CA_PATH=
 # Where does the user go according to his role 
 # The default value is 'cas_dispatcher', also used if the route you name does not exist
 CAS_DISPATCHER_NAME=
-# this value is optional. YOU CAN CUSTOMIZE THE PAGE WHEN A USER IS SUCCESSFULLY AUTHENTICATED 
-# BUT DOES NOT HAVE ACCESS RIGHTS TO THIS APPLICATION
+# this value is optional. You can custom the NAME of the route displayed when a user is successfully
+# authenticated by CAS but is unknown to this application (or has no role with roles.mapping)
+# The default value is 'cas_unknow-home', also used if the route you name does not exist
+# Your route MUST be public (PUBLIC_ACCESS), otherwise the user loops between it and the CAS login
 CAS_USER_UNKNOW=
 #### end of Cas-connection ####
 ...
@@ -205,7 +207,7 @@ security:
    with a Doctrine provider the user is lost on the next request.
  - Values are compared exactly (full DN, case sensitive): no prefix, no wildcard.
  - A user is given every role whose list contains one of their values. **Nobody gets a role by default, not even `ROLE_USER`**:
-   a user authenticated by CAS without any matching value is sent to `cas_unknow-home`.
+   a user authenticated by CAS without any matching value is sent to `cas_unknow-home` (or the route of `CAS_USER_UNKNOW`).
    Forgetting `ROLE_USER` in the mapping locks everybody out.
  - Roles are computed at login and kept for the whole session: a user removed from a group
    keeps their roles until they log out (see "emergency logout" below).
@@ -259,6 +261,11 @@ Changing `APP_SECRET` does not log users out.
  - A relative `CAS_CA_PATH` is resolved from the project directory. The old resolution from the current directory
    (the DocumentRoot) still works but is deprecated and will be removed in v4: `../certificat` becomes `certificat`.
  - An absolute `CAS_CA_PATH` that does not exist now throws an explicit error.
+
+## upgrade from 3.1.0 to 3.1.1
+
+ - `CAS_USER_UNKNOW` is now used: it names the route displayed to a user authenticated by CAS but unknown to the application.
+   If you had set it, check that the route exists and is public (`PUBLIC_ACCESS`), or empty it to keep `cas_unknow-home`.
 
 ## development
 

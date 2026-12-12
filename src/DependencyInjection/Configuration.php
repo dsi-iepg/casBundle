@@ -23,7 +23,8 @@ class Configuration implements ConfigurationInterface
                 //---- vide : bundle de CA du système ; relatif : depuis la racine du projet
                 ->scalarNode('cas_ca_path')->defaultValue('')->end()
                 ->scalarNode('cas_dispatcher_name')->defaultValue('cas_dispatcher')->end()
-                ->scalarNode('cas_user_unknown')->defaultValue('')->end()
+                //---- route de la page « authentifié par le CAS mais inconnu de l'application », repli sur cas_unknow-home
+                ->scalarNode('cas_user_unknown')->defaultValue('cas_unknow-home')->end()
                 ->arrayNode('roles')
                     ->addDefaultsIfNotSet()
                     ->children()

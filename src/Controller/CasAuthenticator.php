@@ -76,12 +76,12 @@ class CasAuthenticator extends AbstractAuthenticator implements AuthenticationEn
 
     public function onAuthenticationFailure(Request $request, AuthenticationException $exception): ?Response
     {
+        //---- authentifié par le CAS mais inconnu de l'application (ou sans rôle avec roles.mapping)
         if (null != ($_SESSION['phpCAS']['user'] ?? null)) {
-
             return new RedirectResponse(
-                $this->router->generate('cas_unknow-home')
+                $this->generateConfiguredUrl($this->casConfig['cas_user_unknown'], 'cas_unknow-home')
             );
-        };
+        }
 
         return new RedirectResponse($this->generateDispatcherUrl());
     }
@@ -93,18 +93,21 @@ class CasAuthenticator extends AbstractAuthenticator implements AuthenticationEn
         );
     }
 
-    //---- route configurée si elle existe, sinon la page par défaut du bundle (cas_dispatcher)
     private function generateDispatcherUrl(): string
     {
-        $name = $this->casConfig['cas_dispatcher_name'];
+        return $this->generateConfiguredUrl($this->casConfig['cas_dispatcher_name'], 'cas_dispatcher');
+    }
 
-        if (!empty($name)) {
+    //---- route configurée si elle existe, sinon la page par défaut du bundle
+    private function generateConfiguredUrl(?string $routeName, string $defaultRouteName): string
+    {
+        if (null !== $routeName && '' !== $routeName) {
             try {
-                return $this->router->generate($name);
+                return $this->router->generate($routeName);
             } catch (RouteNotFoundException) {
             }
         }
 
-        return $this->router->generate('cas_dispatcher');
+        return $this->router->generate($defaultRouteName);
     }
 }
