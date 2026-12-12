@@ -6,7 +6,7 @@ If you want multiple authenticator anser yes for `does need passwords => yes`.
 [offical documentation](https://symfony.com/doc/current/security.html).
 
 ## Requirements
- - PHP 8.5
+ - PHP 8.4 or higher
  - Symfony `^7.4 || ^8.0`
  - `apereo/phpcas` `^1.6.2`
 
@@ -299,6 +299,10 @@ Changing `APP_SECRET` does not log users out.
  - Users logged in before the upgrade keep their session, without attributes until their next login.
  - `cas_version` and `roles.attribute` can come from `.env` (`CAS_VERSION`, `CAS_ROLES_ATTRIBUTE`). An empty `CAS_VERSION` means 2.0, an empty `CAS_ROLES_ATTRIBUTE` means `seeAlso`.
    `roles.mapping` and `user_attributes` are lists and stay in `cas_connection.yaml`.
+
+## upgrade to 3.2.1
+
+ - PHP `^8.4` is now enough (it was `^8.5`). Nothing to change in your application.
 
 ## development
 
