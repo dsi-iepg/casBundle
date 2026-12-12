@@ -4,6 +4,7 @@ namespace Iepg\Bundle\Cas\Controller;
 
 use Iepg\Bundle\Cas\Security\CasClient;
 use Iepg\Bundle\Cas\Security\CasUser;
+use Iepg\Bundle\Cas\Security\CasUserFactory;
 use Iepg\Bundle\Cas\Security\RoleMapper;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -29,6 +30,7 @@ class CasAuthenticator extends AbstractAuthenticator implements AuthenticationEn
         private readonly UrlGeneratorInterface $router,
         private readonly CasClient $casClient,
         private readonly RoleMapper $roleMapper,
+        private readonly CasUserFactory $casUserFactory,
     ) {}
 
     public function supports(Request $request): ?bool
@@ -48,14 +50,15 @@ class CasAuthenticator extends AbstractAuthenticator implements AuthenticationEn
         }
 
         //---- avec mapping : les rôles viennent de l'attribut CAS ; aucun rôle => utilisateur inconnu de l'application
-        $roles = $this->roleMapper->map($this->casClient->getAttributes());
+        $attributes = $this->casClient->getAttributes();
+        $roles = $this->roleMapper->map($attributes);
 
         if ([] === $roles) {
             throw new CustomUserMessageAuthenticationException('Your CAS account has no role in this application.');
         }
 
         return new SelfValidatingPassport(
-            new UserBadge($username, static fn (string $identifier): CasUser => new CasUser($identifier, $roles))
+            new UserBadge($username, fn (string $identifier): CasUser => $this->casUserFactory->create($identifier, $roles, $attributes))
         );
     }
 

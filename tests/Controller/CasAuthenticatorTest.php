@@ -4,6 +4,7 @@ namespace Iepg\Bundle\Cas\Tests\Controller;
 
 use Iepg\Bundle\Cas\Controller\CasAuthenticator;
 use Iepg\Bundle\Cas\Security\CasClient;
+use Iepg\Bundle\Cas\Security\CasUserFactory;
 use Iepg\Bundle\Cas\Security\RoleMapper;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -62,6 +63,7 @@ final class CasAuthenticatorTest extends TestCase
         $config += [
             'cas_dispatcher_name' => '',
             'cas_user_unknown' => '',
+            'user_attributes' => [],
             'roles' => ['attribute' => 'seeAlso', 'mapping' => []],
         ];
 
@@ -75,6 +77,7 @@ final class CasAuthenticatorTest extends TestCase
             new UrlGenerator($routes, new RequestContext()),
             new CasClient($config, '/project', new RequestStack()),
             new RoleMapper($config),
+            new CasUserFactory($config),
         );
     }
 }

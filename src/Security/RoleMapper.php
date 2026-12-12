@@ -5,6 +5,8 @@ namespace Iepg\Bundle\Cas\Security;
 //---- seul endroit qui traduit un attribut CAS (ex. seeAlso chez UGA) en rôles Symfony
 final class RoleMapper
 {
+    public const string DEFAULT_ATTRIBUTE = 'seeAlso';
+
     public function __construct(
         private readonly array $casConfig,
     ) {}
@@ -15,15 +17,14 @@ final class RoleMapper
     }
 
     /**
-     * @param array<string, mixed> $attributes attributs renvoyés par le serveur CAS
+     * @param array<string, list<string>> $attributes attributs normalisés par CasClient
      *
      * @return list<string>
      */
     public function map(array $attributes): array
     {
-        //---- phpCAS renvoie une chaîne pour une seule valeur, un tableau pour plusieurs
-        $values = $attributes[$this->casConfig['roles']['attribute']] ?? [];
-        $values = array_map('strval', \is_array($values) ? $values : [$values]);
+        $attribute = (string) $this->casConfig['roles']['attribute'];
+        $values = $attributes['' === $attribute ? self::DEFAULT_ATTRIBUTE : $attribute] ?? [];
 
         $roles = [];
         foreach ($this->casConfig['roles']['mapping'] as $role => $expectedValues) {

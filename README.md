@@ -59,6 +59,9 @@ CAS_PATH=
 # Default value 443"
 CAS_PORT=443
 # This value is optional
+# CAS protocol: '2.0' (default) or '3.0', use '3.0' with roles.mapping (CAS attributes)
+CAS_VERSION=2.0
+# This value is optional
 # if it's 'false' the CAS server certificate is NOT validated
 # THIS SETTING IS NOT RECOMMENDED FOR PRODUCTION!
 CAS_CA=true
@@ -75,6 +78,9 @@ CAS_DISPATCHER_NAME=
 # The default value is 'cas_unknow-home', also used if the route you name does not exist
 # Your route MUST be public (PUBLIC_ACCESS), otherwise the user loops between it and the CAS login
 CAS_USER_UNKNOW=
+# this value is optional. Name of the CAS attribute read by roles.mapping (empty or default: seeAlso)
+# roles.mapping and user_attributes are lists: they stay in config/packages/cas_connection.yaml
+CAS_ROLES_ATTRIBUTE=seeAlso
 #### end of Cas-connection ####
 ...
 ```
@@ -122,8 +128,7 @@ cas_connection:
     cas_host: "%env(CAS_HOST)%"
     cas_path: "%env(CAS_PATH)%"
     cas_port: "%env(int:CAS_PORT)%"
-    # '2.0' (default) or '3.0', use '3.0' with roles.mapping
-    cas_version: '2.0'
+    cas_version: "%env(CAS_VERSION)%"
     cas_ca: "%env(bool:CAS_CA)%"
     cas_ca_path: "%env(CAS_CA_PATH)%"
     cas_dispatcher_name: "%env(CAS_DISPATCHER_NAME)%"
@@ -182,7 +187,7 @@ cas_connection:
     cas_version: '3.0'
     roles:
         # name of the CAS attribute (default seeAlso)
-        attribute: seeAlso
+        attribute: "%env(CAS_ROLES_ATTRIBUTE)%"
         # role => values of the attribute giving this role
         mapping:
             ROLE_USER:
@@ -212,6 +217,27 @@ security:
  - Roles are computed at login and kept for the whole session: a user removed from a group
    keeps their roles until they log out (see "emergency logout" below).
  - Roles become as trustworthy as the connection to the CAS server: do not use the mapping with `CAS_CA=false`.
+
+### keep some CAS attributes on the user
+
+With `roles.mapping`, the user (`CasUser`) only knows its login and roles. To display the name or send an email,
+list the CAS attributes to keep (whitelist, empty by default, requires `roles.mapping`):
+
+``` yaml
+#config/packages/cas_connection.yaml
+cas_connection:
+    ...
+    user_attributes: [displayName, email]
+```
+
+ - Only the listed attributes are stored in the session (not the IP address, the user agent or all the groups).
+ - Like the roles, they are read at login and kept for the whole session.
+ - `getAttribute('email')` always returns a list (empty if the attribute is not kept or not sent by CAS),
+   `getFirstAttribute('displayName')` returns a string or `null`:
+
+``` twig
+{{ app.user.firstAttribute('displayName') ?? app.user.userIdentifier }}
+```
 
 ## CA certificate
 
@@ -266,6 +292,13 @@ Changing `APP_SECRET` does not log users out.
 
  - `CAS_USER_UNKNOW` is now used: it names the route displayed to a user authenticated by CAS but unknown to the application.
    If you had set it, check that the route exists and is public (`PUBLIC_ACCESS`), or empty it to keep `cas_unknow-home`.
+
+## upgrade from 3.1 to 3.2
+
+ - New optional key `user_attributes` (see "keep some CAS attributes on the user"). Nothing to change if you do not use it.
+ - Users logged in before the upgrade keep their session, without attributes until their next login.
+ - `cas_version` and `roles.attribute` can come from `.env` (`CAS_VERSION`, `CAS_ROLES_ATTRIBUTE`). An empty `CAS_VERSION` means 2.0, an empty `CAS_ROLES_ATTRIBUTE` means `seeAlso`.
+   `roles.mapping` and `user_attributes` are lists and stay in `cas_connection.yaml`.
 
 ## development
 

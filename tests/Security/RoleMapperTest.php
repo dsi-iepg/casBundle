@@ -28,21 +28,12 @@ final class RoleMapperTest extends TestCase
     }
 
     #[Test]
-    public function itAcceptsASingleValueAsAString(): void
-    {
-        //---- phpCAS renvoie une chaîne quand l'attribut n'a qu'une valeur
-        $mapper = $this->mapper(['ROLE_USER' => [self::PERSONNELS]]);
-
-        self::assertSame(['ROLE_USER'], $mapper->map(['seeAlso' => self::PERSONNELS]));
-    }
-
-    #[Test]
     public function itGivesNoRoleWithoutMatchingGroupOrAttribute(): void
     {
         $mapper = $this->mapper(['ROLE_USER' => [self::PERSONNELS]]);
 
         self::assertSame([], $mapper->map(['seeAlso' => ['cn=autre,dc=org']]));
-        self::assertSame([], $mapper->map(['uid' => 'delacouv']));
+        self::assertSame([], $mapper->map(['uid' => ['delacouv']]));
     }
 
     #[Test]
@@ -62,6 +53,14 @@ final class RoleMapperTest extends TestCase
 
         self::assertSame(['ROLE_USER'], $mapper->map(['memberOf' => [self::PERSONNELS]]));
         self::assertSame([], $mapper->map(['seeAlso' => [self::PERSONNELS]]));
+    }
+
+    #[Test]
+    public function itReadsSeeAlsoWhenTheAttributeIsEmpty(): void
+    {
+        $mapper = $this->mapper(['ROLE_USER' => [self::PERSONNELS]], '');
+
+        self::assertSame(['ROLE_USER'], $mapper->map(['seeAlso' => [self::PERSONNELS]]));
     }
 
     /**

@@ -7,6 +7,9 @@ use Symfony\Component\HttpFoundation\RequestStack;
 //---- seul endroit qui initialise phpCAS (connexion et déconnexion)
 final class CasClient
 {
+    //---- valeurs de phpCAS CAS_VERSION_2_0 et CAS_VERSION_3_0 ; vide = 2.0
+    public const array SUPPORTED_VERSIONS = ['2.0', '3.0'];
+
     public function __construct(
         private readonly array $casConfig,
         private readonly string $projectDir,
@@ -23,13 +26,35 @@ final class CasClient
     }
 
     /**
-     * @return array<string, string|list<string>>
+     * @return array<string, list<string>>
      */
     public function getAttributes(): array
     {
         $this->initialize();
 
-        return \phpCAS::getAttributes();
+        return self::normalizeAttributes(\phpCAS::getAttributes());
+    }
+
+    /**
+     * Seul endroit qui normalise les attributs : phpCAS renvoie une chaîne pour une seule valeur, un tableau pour plusieurs.
+     *
+     * @internal public pour être testé sans phpCAS
+     *
+     * @param array<string, mixed> $attributes
+     *
+     * @return array<string, list<string>>
+     */
+    public static function normalizeAttributes(array $attributes): array
+    {
+        return array_map(
+            static fn (mixed $values): array => array_values(array_map('strval', \is_array($values) ? $values : [$values])),
+            $attributes
+        );
+    }
+
+    public static function isSupportedVersion(string $version): bool
+    {
+        return '' === $version || \in_array($version, self::SUPPORTED_VERSIONS, true);
     }
 
     public function getLogoutUrl(): string
@@ -47,7 +72,7 @@ final class CasClient
         }
 
         \phpCAS::client(
-            '3.0' === (string) $this->casConfig['cas_version'] ? CAS_VERSION_3_0 : CAS_VERSION_2_0,
+            $this->getProtocolVersion(),
             $this->casConfig['cas_host'],
             (int) $this->casConfig['cas_port'],
             (string) $this->casConfig['cas_path'],
@@ -61,6 +86,18 @@ final class CasClient
         }
 
         \phpCAS::setCasServerCACert($this->resolveCaFile());
+    }
+
+    //---- revérifiée à l'exécution : une valeur venant du .env n'est pas connue à la compilation
+    private function getProtocolVersion(): string
+    {
+        $version = (string) $this->casConfig['cas_version'];
+
+        if (!self::isSupportedVersion($version)) {
+            throw new \LogicException(\sprintf('Unsupported CAS version "%s", use one of "%s".', $version, implode('", "', self::SUPPORTED_VERSIONS)));
+        }
+
+        return '' === $version ? CAS_VERSION_2_0 : $version;
     }
 
     //---- scheme + host + base url : l'application peut être dans un sous-dossier

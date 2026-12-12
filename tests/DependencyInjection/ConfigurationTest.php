@@ -21,6 +21,28 @@ final class ConfigurationTest extends TestCase
         self::assertSame('', $config['cas_ca_path']);
         self::assertSame('cas_dispatcher', $config['cas_dispatcher_name']);
         self::assertSame(['attribute' => 'seeAlso', 'mapping' => []], $config['roles']);
+        self::assertSame([], $config['user_attributes']);
+    }
+
+    #[Test]
+    public function itKeepsUserAttributesWithAMapping(): void
+    {
+        $config = $this->process([
+            'cas_host' => 'cas.example.org',
+            'user_attributes' => ['displayName', 'email'],
+            'roles' => ['mapping' => ['ROLE_USER' => ['cn=x']]],
+        ]);
+
+        self::assertSame(['displayName', 'email'], $config['user_attributes']);
+    }
+
+    #[Test]
+    public function itRejectsUserAttributesWithoutMapping(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('"user_attributes" requires "roles.mapping"');
+
+        $this->process(['cas_host' => 'cas.example.org', 'user_attributes' => ['displayName']]);
     }
 
     #[Test]
