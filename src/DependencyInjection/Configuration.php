@@ -34,7 +34,9 @@ class Configuration implements ConfigurationInterface
                 ->scalarNode('cas_dispatcher_name')->defaultValue('cas_dispatcher')->end()
                 //---- route de la page « authentifié par le CAS mais inconnu de l'application », repli sur cas_unknow-home
                 ->scalarNode('cas_user_unknown')->defaultValue('cas_unknow-home')->end()
-                //---- attributs CAS gardés dans CasUser (liste blanche), utilisés seulement avec roles.mapping
+                //---- id d'un service CasUserResolverInterface qui construit l'utilisateur ; null = CasUser (CasUserFactory)
+                ->scalarNode('user_resolver')->defaultNull()->end()
+                //---- attributs CAS gardés (liste blanche), utilisés seulement avec roles.mapping ou user_resolver
                 ->arrayNode('user_attributes')
                     ->scalarPrototype()->end()
                     ->defaultValue([])
@@ -62,10 +64,10 @@ class Configuration implements ConfigurationInterface
                     ->end()
                 ->end()
             ->end()
-            //---- sans mapping il n'y a pas de CasUser : user_attributes serait ignoré sans le dire
+            //---- sans mapping ni résolveur, l'utilisateur vient du provider de l'application : user_attributes serait ignoré sans le dire
             ->validate()
-                ->ifTrue(static fn (array $config): bool => [] !== $config['user_attributes'] && [] === $config['roles']['mapping'])
-                ->thenInvalid('"user_attributes" requires "roles.mapping": attributes are only kept on CasUser.')
+                ->ifTrue(static fn (array $config): bool => [] !== $config['user_attributes'] && [] === $config['roles']['mapping'] && null === $config['user_resolver'])
+                ->thenInvalid('"user_attributes" requires "roles.mapping" or "user_resolver": attributes are only kept on CAS users.')
             ->end();
 
         return $treeBuilder;

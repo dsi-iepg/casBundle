@@ -239,6 +239,75 @@ cas_connection:
 {{ app.user.firstAttribute('displayName') ?? app.user.userIdentifier }}
 ```
 
+## custom user resolver
+
+To build your own user from the CAS login (roles and data from a web service, a database, a referential...),
+implement `CasUserResolverInterface` and name the service in `user_resolver`:
+
+``` yaml
+#config/packages/cas_connection.yaml
+cas_connection:
+    ...
+    cas_version: '3.0'
+    user_resolver: App\Security\ReferentialResolver
+    # optional: CAS attributes passed to the resolver (whitelist)
+    user_attributes: [displayName, email]
+    # optional: roles from a CAS attribute, passed to the resolver
+    roles:
+        mapping:
+            ROLE_DEV:
+                - 'cn=uga-pers_structureTout-DNUM-DIRSIM-DEV,ou=groupes,ou=uga,dc=agalan,dc=org'
+```
+
+``` php
+use Iepg\Bundle\Cas\Security\CasIdentity;
+use Iepg\Bundle\Cas\Security\CasUserResolutionException;
+use Iepg\Bundle\Cas\Security\CasUserResolverInterface;
+
+final class ReferentialResolver implements CasUserResolverInterface
+{
+    public function resolve(CasIdentity $identity): UserInterface
+    {
+        // $identity->login, $identity->roles (from roles.mapping), $identity->getFirstAttribute('displayName')
+        $responsibilities = $this->referential->for($identity->login); // your own client
+        if ([] === $responsibilities && [] === $identity->roles) {
+            throw new CasUserResolutionException('no_responsibility', 'Not found in the referential.');
+        }
+
+        return new AppUser($identity->login, [...$identity->roles, 'ROLE_USER'], $responsibilities);
+    }
+
+    public function supportsClass(string $class): bool
+    {
+        return AppUser::class === $class;
+    }
+}
+```
+
+``` yaml
+#config/packages/security.yaml
+security:
+    providers:
+        cas_user_provider:
+            id: Iepg\Bundle\Cas\Security\CasUserProvider
+```
+
+ - The resolver is called **once per login**, not on each request: the user is kept as is in the session
+   (`CasUserProvider` serves every class accepted by `supportsClass()`), so rights change at the next login only.
+ - The resolver decides alone: it receives the roles of `roles.mapping` (possibly none) and returns the roles it keeps.
+   Nobody is refused by the bundle: refuse with a `CasUserResolutionException`.
+ - `CasUserResolutionException('my_code', 'detail')`: the code (`[a-z0-9_]`, 40 characters max) is displayed on the
+   `cas_user_unknown` page ("Error my_code interrupted your sign-in"), the detail goes to the logs only.
+   Any other exception thrown by the resolver (timeout of a web service...) refuses the login with the code `error`.
+ - The user class must be serializable (it is stored in the session).
+ - Without `user_resolver`, `CasUserFactory` is the resolver: a `CasUser` with the mapped roles, refused without role (`no_role`).
+
+### error codes on the "unknown user" page
+
+The bundle stores the code in the session key `CasAuthenticator::ERROR_CODE_SESSION_KEY` before redirecting to the
+`cas_user_unknown` route; the bundle page reads and removes it. A custom page can do the same.
+Codes of the bundle: `no_role` (mapping without matching role), `unknown_user` (not found by your provider), `error`.
+
 ## CA certificate
 
 With `CAS_CA=true` the certificate of the CAS server is validated against:
@@ -303,6 +372,14 @@ Changing `APP_SECRET` does not log users out.
 ## upgrade to 3.2.1
 
  - PHP `^8.4` is now enough (it was `^8.5`). Nothing to change in your application.
+
+## upgrade to 3.3
+
+ - Nothing to change in your application.
+ - New optional key `user_resolver` (see "custom user resolver"). `user_attributes` now also works with `user_resolver`.
+ - The "unknown user" page shows an error code (`no_role`, `unknown_user`, `error` or the code of your resolver).
+   If you override `index.html.twig`, display `error_code` (or not).
+ - `CasUserFactory::create()` is deprecated (use `identity()` then `resolve()`); it still works.
 
 ## development
 

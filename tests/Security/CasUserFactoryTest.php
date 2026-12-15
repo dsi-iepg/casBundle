@@ -2,7 +2,10 @@
 
 namespace Iepg\Bundle\Cas\Tests\Security;
 
+use Iepg\Bundle\Cas\Security\CasIdentity;
+use Iepg\Bundle\Cas\Security\CasUser;
 use Iepg\Bundle\Cas\Security\CasUserFactory;
+use Iepg\Bundle\Cas\Security\CasUserResolutionException;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -29,6 +32,35 @@ final class CasUserFactoryTest extends TestCase
         self::assertSame([], $user->getAttribute('clientIpAddress'));
         self::assertSame([], $user->getAttribute('userAgent'));
         self::assertSame([], $user->getAttribute('seeAlso'));
+    }
+
+    #[Test]
+    public function theIdentityKeepsOnlyTheWhitelistedAttributes(): void
+    {
+        $identity = (new CasUserFactory(['user_attributes' => ['displayName']]))->identity('delacouv', ['ROLE_USER'], self::ATTRIBUTES);
+
+        self::assertSame(['displayName' => ['Vincent Delacour']], $identity->attributes);
+        self::assertSame('Vincent Delacour', $identity->getFirstAttribute('displayName'));
+    }
+
+    #[Test]
+    public function theDefaultResolverCreatesACasUser(): void
+    {
+        $factory = new CasUserFactory(['user_attributes' => []]);
+        $user = $factory->resolve(new CasIdentity('delacouv', ['ROLE_USER'], ['email' => ['x@example.org']]));
+
+        self::assertInstanceOf(CasUser::class, $user);
+        self::assertSame(['ROLE_USER'], $user->getRoles());
+        self::assertSame('x@example.org', $user->getFirstAttribute('email'));
+        self::assertTrue($factory->supportsClass(CasUser::class));
+    }
+
+    #[Test]
+    public function theDefaultResolverRefusesAUserWithoutRole(): void
+    {
+        $this->expectException(CasUserResolutionException::class);
+
+        (new CasUserFactory(['user_attributes' => []]))->resolve(new CasIdentity('delacouv'));
     }
 
     #[Test]

@@ -22,6 +22,16 @@ final class ConfigurationTest extends TestCase
         self::assertSame('cas_dispatcher', $config['cas_dispatcher_name']);
         self::assertSame(['attribute' => 'seeAlso', 'mapping' => []], $config['roles']);
         self::assertSame([], $config['user_attributes']);
+        self::assertNull($config['user_resolver']);
+    }
+
+    #[Test]
+    public function itKeepsUserAttributesWithAResolver(): void
+    {
+        $config = $this->process(['cas_host' => 'cas.example.org', 'user_resolver' => 'app.resolver', 'user_attributes' => ['email']]);
+
+        self::assertSame('app.resolver', $config['user_resolver']);
+        self::assertSame(['email'], $config['user_attributes']);
     }
 
     #[Test]

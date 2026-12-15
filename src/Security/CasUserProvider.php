@@ -8,13 +8,18 @@ use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Security\Core\User\UserProviderInterface;
 
 /**
- * Provider à utiliser avec "roles.mapping" : les rôles viennent du CAS, pas d'une base.
+ * Provider à utiliser avec "roles.mapping" ou "user_resolver" : l'utilisateur vient de la connexion CAS, pas d'une base.
+ * Sert toute classe produite par le résolveur configuré (CasUser par défaut).
  *
- * @implements UserProviderInterface<CasUser>
+ * @implements UserProviderInterface<UserInterface>
  */
 final class CasUserProvider implements UserProviderInterface
 {
-    //---- un CasUser n'existe que par une connexion CAS (créé par CasAuthenticator)
+    public function __construct(
+        private readonly CasUserResolverInterface $userResolver,
+    ) {}
+
+    //---- un utilisateur CAS n'existe que par une connexion CAS (créé par CasAuthenticator)
     public function loadUserByIdentifier(string $identifier): UserInterface
     {
         $exception = new UserNotFoundException('A CAS user can only be created by a CAS login.');
@@ -23,10 +28,10 @@ final class CasUserProvider implements UserProviderInterface
         throw $exception;
     }
 
-    //---- l'utilisateur en session est renvoyé tel quel : les rôles ne changent pas pendant la session
+    //---- l'utilisateur en session est renvoyé tel quel : ses droits ne changent pas pendant la session
     public function refreshUser(UserInterface $user): UserInterface
     {
-        if (!$user instanceof CasUser) {
+        if (!$this->supportsClass($user::class)) {
             throw new UnsupportedUserException(\sprintf('Instances of "%s" are not supported.', $user::class));
         }
 
@@ -35,6 +40,6 @@ final class CasUserProvider implements UserProviderInterface
 
     public function supportsClass(string $class): bool
     {
-        return CasUser::class === $class;
+        return $this->userResolver->supportsClass($class);
     }
 }

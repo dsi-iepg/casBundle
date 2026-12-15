@@ -3,6 +3,7 @@
 namespace Iepg\Bundle\Cas\Controller;
 
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
@@ -15,10 +16,14 @@ class CasController extends AbstractController
     }
 
     #[Route('/cas_unknow-home', name: 'cas_unknow-home', methods: 'GET')]
-    public function indexUserUnknow(): Response
+    public function indexUserUnknow(Request $request): Response
     {
+        //---- code posé par CasAuthenticator::onAuthenticationFailure(), affiché une seule fois
+        $errorCode = $request->hasSession() ? $request->getSession()->remove(CasAuthenticator::ERROR_CODE_SESSION_KEY) : null;
+
         return $this->render('@cas_connection/index.html.twig', [
             'controller_name' => 'HomeController',
+            'error_code' => \is_string($errorCode) ? $errorCode : null,
         ]);
     }
 

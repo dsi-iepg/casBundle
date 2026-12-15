@@ -15,3 +15,5 @@ services:
       - '../../Resources/'
       - '../../Tests/'
       - '../../Security/CasUser.php'
+      - '../../Security/CasIdentity.php'
+      - '../../Security/CasUserResolutionException.php'
